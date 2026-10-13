@@ -7,7 +7,10 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "node index.js",
     "migrate": "node-pg-migrate",
-    "migrate:up": "node-pg-migrate up",
+    "migrate:up": "node-pg-migrate up && node scripts/setupSandboxSchema.js && node-pg-migrate up --schema sandbox",
+    "setup:sandbox": "node scripts/setupSandboxSchema.js --seed-if-created",
+    "seed:sandbox": "node seedSandbox.js",
+    "backup": "bash scripts/backup.sh",
     "migrate:create": "node-pg-migrate create"
   },
   "keywords": [],

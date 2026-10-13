@@ -1,6 +1,7 @@
 const express = require('express');
 // calculateAccruedInterest is no longer used, ledger handles it
 const buildLoanLedger = require('./buildLoanLedger');
+const parseLoanYearFilter = require('./loanYearFilter');
 const router = express.Router();
 const multer = require('multer');
 
@@ -56,17 +57,34 @@ router.post('/customers', upload.single('photo'), async (req, res) => {
 
 
 router.get('/customers', async (req, res) => {
+  const { range, error } = parseLoanYearFilter(req.query);
+  if (error) {
+    return res.status(400).json({ error });
+  }
+
   try {
-    const customersResult = await req.db.query('SELECT * FROM customers');
+    // With a loan-year filter, only customers who took a loan in that year are
+    // listed, and their balance only counts loans from that year.
+    const yearParams = range ? [range.start, range.end] : [];
+    const loanYearClause = range ? 'AND loan_date >= $1 AND loan_date < $2' : '';
+
+    const customersResult = range
+      ? await req.db.query(
+          `SELECT * FROM customers WHERE id IN (SELECT customer_id FROM loans WHERE is_deleted = false ${loanYearClause})`,
+          yearParams
+        )
+      : await req.db.query('SELECT * FROM customers');
     const customers = customersResult.rows;
 
     const activeLoansResult = await req.db.query(
-      'SELECT * FROM loans WHERE is_deleted = false AND (outstanding_principal + interest_shortfall) > 0'
+      `SELECT * FROM loans WHERE is_deleted = false AND (outstanding_principal + interest_shortfall) > 0 ${loanYearClause}`,
+      yearParams
     );
     const activeLoans = activeLoansResult.rows;
 
     const paymentsResult = await req.db.query(
-      'SELECT * FROM payments WHERE loan_id IN (SELECT id FROM loans WHERE is_deleted = false AND (outstanding_principal + interest_shortfall) > 0) ORDER BY payment_date ASC'
+      `SELECT * FROM payments WHERE loan_id IN (SELECT id FROM loans WHERE is_deleted = false AND (outstanding_principal + interest_shortfall) > 0 ${loanYearClause}) ORDER BY payment_date ASC`,
+      yearParams
     );
     const allPayments = paymentsResult.rows;
 
@@ -81,7 +99,11 @@ router.get('/customers', async (req, res) => {
       const payments = paymentsByLoanId[loan.id] || [];
       const ledger = buildLoanLedger(loan, payments);
       if (!customerBalances[loan.customer_id]) customerBalances[loan.customer_id] = 0;
-      customerBalances[loan.customer_id] += ledger.finalState.totalOwed;
+      // Same rule as the dashboard: only loans that still have money owed count, so an
+      // overpaid loan can't reduce what the customer owes on their other loans.
+      if (ledger.finalState.totalOwed > 0) {
+        customerBalances[loan.customer_id] += ledger.finalState.totalOwed;
+      }
     }
 
     const customersWithBalances = customers.map(c => ({

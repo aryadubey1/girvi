@@ -1,5 +1,5 @@
-// Seeds the SANDBOX database with large-scale realistic fake data for testing.
-// Never run this against prod — it connects to sandboxPool only, on purpose.
+// Seeds the SANDBOX schema with large-scale realistic fake data for testing.
+// Never run this against prod — it connects to sandboxPool (search_path = sandbox) only, on purpose.
 //
 // Usage: node seedSandbox.js
 // Optional: node seedSandbox.js --customers=750 --wipe
@@ -7,6 +7,7 @@
 require('dotenv').config();
 const { sandboxPool } = require('./db');
 const buildLoanLedger = require('./buildLoanLedger');
+const allocatePayment = require('./allocatePayment');
 
 // ---- config ----
 const args = process.argv.slice(2);
@@ -123,9 +124,10 @@ function generateLoanShell(customerId) {
   };
 }
 
-// Simulates a realistic payment history for a loan, using the SAME ledger
-// logic the real app uses, so stored outstanding_principal/interest_shortfall
-// end up exactly consistent with what buildLoanLedger would compute.
+// Simulates a realistic payment history for a loan. Each payment is split with
+// the SAME allocation logic the real app uses (allocatePayment: interest first,
+// balance as of the payment date, never more than is due), so the demo data
+// matches what buildLoanLedger computes.
 function simulatePaymentHistory(loan) {
   const payments = [];
   const todayStr = toDateStr(new Date());
@@ -144,9 +146,8 @@ function simulatePaymentHistory(loan) {
     cursorDate = addDays(cursorDate, randInt(25, 40));
     if (cursorDate >= todayStr) break;
 
-    const ledger = buildLoanLedger(loan, payments);
-    const { outstandingPrincipal, interestShortfall } = ledger.finalState;
-    const totalOwed = outstandingPrincipal + interestShortfall;
+    const { outstandingPrincipal, interestShortfall } = buildLoanLedger(loan, payments, cursorDate).finalState;
+    const totalOwed = Math.round((outstandingPrincipal + interestShortfall) * 100) / 100;
     if (totalOwed <= 0) break;
 
     let paymentAmount;
@@ -162,9 +163,14 @@ function simulatePaymentHistory(loan) {
     }
     paymentAmount = Math.max(1, Math.min(paymentAmount, totalOwed));
 
+    const allocation = allocatePayment(loan, payments, paymentAmount, cursorDate);
+    if (allocation.error) break;
+
     payments.push({
       payment_date: cursorDate,
-      amount_paid: paymentAmount,
+      amount_paid: Math.round((allocation.interestComponent + allocation.principalComponent) * 100) / 100,
+      interest_component: allocation.interestComponent,
+      principal_component: allocation.principalComponent,
     });
   }
 
@@ -221,44 +227,23 @@ async function main() {
 
       const payments = simulatePaymentHistory(loan);
 
-      // Replay payments through the same running-ledger logic paymentRoutes.js
-      // uses, applying each one in sequence so stored balances stay consistent.
-      let appliedPayments = [];
       for (const pmt of payments) {
-        const ledger = buildLoanLedger(loan, appliedPayments);
-        const { outstandingPrincipal, interestShortfall } = ledger.finalState;
-        const totalInterestOwed = interestShortfall;
-        const paid = pmt.amount_paid;
-
-        let interestComponent, principalComponent, newOutstandingPrincipal, newShortfall;
-        if (paid <= totalInterestOwed) {
-          interestComponent = paid;
-          principalComponent = 0;
-          newOutstandingPrincipal = outstandingPrincipal;
-          newShortfall = Math.round((totalInterestOwed - paid) * 100) / 100;
-        } else {
-          interestComponent = totalInterestOwed;
-          principalComponent = Math.round((paid - totalInterestOwed) * 100) / 100;
-          newOutstandingPrincipal = outstandingPrincipal - principalComponent;
-          newShortfall = 0;
-        }
-
         await sandboxPool.query(
           `INSERT INTO payments (loan_id, payment_date, amount_paid, interest_component, principal_component)
            VALUES ($1, $2, $3, $4, $5)`,
-          [loan.id, pmt.payment_date, paid, interestComponent, principalComponent]
+          [loan.id, pmt.payment_date, pmt.amount_paid, pmt.interest_component, pmt.principal_component]
         );
-
-        await sandboxPool.query(
-          `UPDATE loans SET outstanding_principal = $1, interest_shortfall = $2 WHERE id = $3`,
-          [newOutstandingPrincipal, newShortfall, loan.id]
-        );
-        loan.outstanding_principal = newOutstandingPrincipal;
-        loan.interest_shortfall = newShortfall;
-
-        appliedPayments.push({ ...pmt, interest_component: interestComponent, principal_component: principalComponent });
         totalPayments++;
       }
+
+      // Cached balance columns, computed exactly as paymentRoutes.js does.
+      const { finalState } = buildLoanLedger(loan, payments);
+      await sandboxPool.query(
+        `UPDATE loans SET outstanding_principal = $1, interest_shortfall = $2 WHERE id = $3`,
+        [finalState.outstandingPrincipal, finalState.interestShortfall, loan.id]
+      );
+      loan.outstanding_principal = finalState.outstandingPrincipal;
+      loan.interest_shortfall = finalState.interestShortfall;
 
       // Small chance a closed/old loan is soft-deleted, for UI testing of that state
       if (loan.outstanding_principal <= 0 && loan.interest_shortfall <= 0 && Math.random() < 0.15) {

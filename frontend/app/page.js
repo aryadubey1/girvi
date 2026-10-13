@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import LoanYearFilter, { formatLoanYear } from './_components/LoanYearFilter';
 
 export default function Home() {
   const [customers, setCustomers] = useState([]);
@@ -12,6 +13,9 @@ export default function Home() {
   const [loginError, setLoginError] = useState('');
   const [amountsVisible, setAmountsVisible] = useState(false);
   const [search, setSearch] = useState('');
+  const [loanYear, setLoanYear] = useState('all');
+  const [loanYearType, setLoanYearType] = useState('calendar');
+  const [loanYears, setLoanYears] = useState({ calendar: [], fy: [] });
 
   const [loggedInUsername, setLoggedInUsername] = useState('');
 
@@ -27,17 +31,42 @@ export default function Home() {
 
   useEffect(() => {
     if (loggedIn) {
-      fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/customers`, { credentials: 'include' })
+      fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/loan-years`, { credentials: 'include' })
         .then(res => res.json())
         .then(data => {
-          if (Array.isArray(data)) setCustomers(data);
+          if (Array.isArray(data.calendar) && Array.isArray(data.fy)) setLoanYears(data);
         });
-
-      fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/dashboard`, { credentials: 'include' })
-        .then(res => res.json())
-        .then(data => setDashboard(data));
     }
   }, [loggedIn]);
+
+  useEffect(() => {
+    if (!loggedIn) return;
+
+    // Ignore responses from a previous filter selection that arrive late.
+    let cancelled = false;
+    const query = loanYear === 'all'
+      ? ''
+      : `?${new URLSearchParams({ year: loanYear, yearType: loanYearType })}`;
+
+    fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/customers${query}`, { credentials: 'include' })
+      .then(res => res.json())
+      .then(data => {
+        if (!cancelled && Array.isArray(data)) setCustomers(data);
+      });
+
+    fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/dashboard${query}`, { credentials: 'include' })
+      .then(res => res.json())
+      .then(data => {
+        if (!cancelled && data && !data.error) setDashboard(data);
+      });
+
+    return () => { cancelled = true; };
+  }, [loggedIn, loanYear, loanYearType]);
+
+  function handleLoanYearTypeChange(type) {
+    setLoanYearType(type);
+    setLoanYear('all');
+  }
 
   async function handleLogin(e) {
     e.preventDefault();
@@ -68,6 +97,9 @@ export default function Home() {
   function formatAmount(n) {
     return amountsVisible ? `₹${Number(n).toLocaleString('en-IN')}` : '••••••';
   }
+
+  const selectedYearLabel = loanYear === 'all' ? null : formatLoanYear(Number(loanYear), loanYearType);
+  const periodLabel = selectedYearLabel ? `Loans of ${selectedYearLabel}` : 'This month';
 
   const filteredCustomers = customers.filter(c => {
     const term = search.toLowerCase();
@@ -160,6 +192,21 @@ export default function Home() {
         </div>
       </div>
 
+      <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
+        <LoanYearFilter
+          years={loanYears[loanYearType]}
+          year={loanYear}
+          yearType={loanYearType}
+          onYearChange={setLoanYear}
+          onYearTypeChange={handleLoanYearTypeChange}
+        />
+        {selectedYearLabel && (
+          <p className="text-xs text-[#78716C]">
+            Showing only loans taken in <span className="font-semibold text-[#A16207]">{selectedYearLabel}</span>
+          </p>
+        )}
+      </div>
+
       {dashboard && (
         <div className="hidden md:flex md:flex-col gap-4 mb-8">
           <div className="grid grid-cols-3 gap-4">
@@ -216,6 +263,7 @@ export default function Home() {
                   Principal Given
                 </p>
               </div>
+              <p className="text-[11px] text-[#A8A29E]">{periodLabel}</p>
               <p className="text-2xl font-bold text-[#292524] mt-1">
                 {formatAmount(dashboard.principal_given_month)}
               </p>
@@ -230,6 +278,7 @@ export default function Home() {
                   Principal Received
                 </p>
               </div>
+              <p className="text-[11px] text-[#A8A29E]">{periodLabel}</p>
               <p className="text-2xl font-bold text-[#292524] mt-1">
                 {formatAmount(dashboard.principal_received_month)}
               </p>
@@ -244,6 +293,7 @@ export default function Home() {
                   Interest Received
                 </p>
               </div>
+              <p className="text-[11px] text-[#A8A29E]">{periodLabel}</p>
               <p className="text-2xl font-bold text-[#292524] mt-1">
                 {formatAmount(dashboard.interest_received_month)}
               </p>
@@ -258,6 +308,7 @@ export default function Home() {
                   Total Collected
                 </p>
               </div>
+              <p className="text-[11px] text-[#A8A29E]">{periodLabel}</p>
               <p className="text-2xl font-bold text-[#A16207] mt-1">
                 {formatAmount(Number(dashboard.principal_received_month) + Number(dashboard.interest_received_month))}
               </p>
@@ -295,6 +346,10 @@ export default function Home() {
 
           {search && filteredCustomers.length === 0 && (
             <p className="text-sm text-[#78716C]">No customers match &quot;{search}&quot;.</p>
+          )}
+
+          {!search && selectedYearLabel && customers.length === 0 && (
+            <p className="text-sm text-[#78716C]">No loans were taken in {selectedYearLabel}.</p>
           )}
         </div>
 

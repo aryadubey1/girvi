@@ -9,6 +9,7 @@ const authRoutes = require('./authRoutes');
 const dashboardRoutes = require('./dashboardRoutes');
 const pdfRoutes = require('./pdfRoutes');
 const requireAuth = require('./requireAuth');
+const uploadsRoutes = require('./uploadsRoutes');
 
 const app = express();
 const PORT = 3001;
@@ -16,7 +17,7 @@ const PORT = 3001;
 app.use(express.json());
 
 app.use(cors({
-  origin: 'http://localhost:3000',
+  origin: process.env.CORS_ORIGIN || 'http://localhost:3000',
   credentials: true,
 }));
 
@@ -30,7 +31,9 @@ app.use(session({
   },
 }));
 
-app.use('/uploads', express.static('uploads'));
+// Customer/jewellery photos: only for a logged-in account, and only photos that
+// belong to that account's data (prod or sandbox).
+app.use('/uploads', requireAuth, uploadsRoutes);
 
 app.use('/api', authRoutes);
 app.use('/api', requireAuth, customerRoutes);

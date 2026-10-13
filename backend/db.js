@@ -3,24 +3,31 @@ const { Pool, types } = require('pg');
 
 types.setTypeParser(1082, (val) => val);
 
-const prodPool = new Pool({
+// One database, two schemas:
+//   public  -> real shop data (and the users table)
+//   sandbox -> demo/test data, same tables, used by accounts with db_target = 'sandbox'
+// All app queries use unqualified table names, so the schema is chosen purely by
+// each pool's search_path.
+const connection = {
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
   host: process.env.DB_HOST,
   port: process.env.DB_PORT,
   database: process.env.DB_NAME,
-});
+};
+
+const SANDBOX_SCHEMA = 'sandbox';
+
+const prodPool = new Pool(connection);
 
 const sandboxPool = new Pool({
-  user: process.env.SANDBOX_DB_USER || process.env.DB_USER,
-  password: process.env.SANDBOX_DB_PASSWORD || process.env.DB_PASSWORD,
-  host: process.env.SANDBOX_DB_HOST || process.env.DB_HOST,
-  port: process.env.SANDBOX_DB_PORT || process.env.DB_PORT,
-  database: process.env.SANDBOX_DB_NAME,
+  ...connection,
+  options: `-c search_path=${SANDBOX_SCHEMA}`,
 });
 
 module.exports = {
   prodPool,
   sandboxPool,
+  SANDBOX_SCHEMA,
   getPool: (target) => (target === 'sandbox' ? sandboxPool : prodPool),
 };

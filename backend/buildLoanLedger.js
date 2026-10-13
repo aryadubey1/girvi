@@ -23,7 +23,9 @@ function accruedBetween(principal, interestRate, loanDate, fromDate, toDate) {
   return Math.round(principal * dailyRate * daysToAccrue * 100) / 100;
 }
 
-function buildLoanLedger(loan, payments) {
+// asOfDate ('YYYY-MM-DD', optional): compute balances as of that date instead of
+// today. Callers that pass it must only pass payments made on or before that date.
+function buildLoanLedger(loan, payments, asOfDate) {
   const rate = parseFloat(loan.interest_rate);
   let runningPrincipal = parseFloat(loan.original_principal);
   // Initial 1 month interest
@@ -44,7 +46,7 @@ function buildLoanLedger(loan, payments) {
     events.push({ type: 'payment', date: pmt.payment_date, data: pmt });
   }
 
-  const todayStr = new Date().toLocaleDateString('en-CA');
+  const todayStr = asOfDate || new Date().toLocaleDateString('en-CA');
   const maxDate = payments.length > 0 && payments[payments.length - 1].payment_date > todayStr
     ? payments[payments.length - 1].payment_date
     : todayStr;

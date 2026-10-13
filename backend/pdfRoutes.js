@@ -258,7 +258,7 @@ router.get('/customers/:id/pdf', async (req, res) => {
     const customer = customerResult.rows[0];
 
     const loansResult = await req.db.query(
-      'SELECT * FROM loans WHERE customer_id = $1 ORDER BY loan_date ASC',
+      'SELECT * FROM loans WHERE customer_id = $1 AND is_deleted = false ORDER BY loan_date ASC',
       [req.params.id]
     );
 

@@ -16,6 +16,7 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_PORT }}
+          command_timeout: 20m
           script: |
             cd /var/www/girvi
             git pull origin main
@@ -23,11 +24,20 @@ jobs:
             cd backend
             npm install --production
 
-            # Migrate production database
-            npx node-pg-migrate up
+            # Safety backup of the database + photos before any migration
+            bash scripts/backup.sh
 
-            # Migrate sandbox database (same migrations, separate DB)
-            DATABASE_URL="postgres://girvidb_user:girvi123@localhost:5432/girvi_db_sandbox" npx node-pg-migrate up
+            # One database, two schemas: public (real data) and sandbox (demo data).
+            # 1. migrate public  2. create the sandbox schema if missing (seeded with
+            #    demo data the first time)  3. migrate sandbox
+            npx node-pg-migrate up
+            node scripts/setupSandboxSchema.js --seed-if-created
+            npx node-pg-migrate up --schema sandbox
+
+            # Daily backup at 02:30 server time (re-installed idempotently on every deploy)
+            mkdir -p "$HOME/girvi-backups"
+            ( crontab -l 2>/dev/null | grep -v 'girvi-daily-backup' ; \
+              echo "30 2 * * * bash /var/www/girvi/backend/scripts/backup.sh >> \$HOME/girvi-backups/backup.log 2>&1 # girvi-daily-backup" ) | crontab -
 
             # Explicitly ensure Chromium is installed, in case postinstall
             # scripts are blocked by npm's allow-scripts config on this VPS.

@@ -41,20 +41,51 @@ npm run migrate:up
 
 That's the whole thing.
 
-## Two databases now exist
+## One database, two schemas
 
-Since we added test accounts, there are two separate databases:
+There is **one** database. Inside it:
 
-- **prod** (`girvi_db` on VPS / `girvi_app` locally) — real business data
-- **sandbox** (`girvi_db_sandbox` on VPS / `girvi_app_sandbox` locally) — isolated fake data for testing, used by test accounts
+- **`public`** schema — real business data (customers, loans, payments…) and the `users` table
+- **`sandbox`** schema — the same tables with demo data, used by the testing account
 
-`npm run migrate:up` only applies to **prod** (it reads `DATABASE_URL` from `.env`). If you change the schema, the sandbox DB needs the same migration applied separately:
+`npm run migrate:up` (in `backend/`) does everything in the right order:
 
-```bash
-DATABASE_URL=<sandbox connection string> npx node-pg-migrate up
+1. applies new migrations to `public`
+2. creates the `sandbox` schema if it doesn't exist yet (`scripts/setupSandboxSchema.js` — clones `public`'s table structure; a no-op afterwards)
+3. applies the same new migrations to `sandbox` (`node-pg-migrate up --schema sandbox`)
+
+Each schema keeps its own `pgmigrations` table, so each knows what it has applied.
+Deploy runs the same three steps on the VPS automatically.
+
+### Rule for new migrations: don't write `public.`
+
+Write table names **unqualified** (`ALTER TABLE loans …`, not `ALTER TABLE public.loans …`)
+so the same file applies to both schemas. The four oldest migrations use `public.` — that's
+fine, they were already applied before the sandbox schema existed and are never re-run.
+
+A migration that changes the **`users`** table only makes sense in `public`. Guard it so
+the sandbox run skips it, e.g. in a JS migration:
+
+```js
+export const up = (pgm) => {
+  pgm.sql(`DO $$ BEGIN
+    IF current_schema() = 'public' THEN
+      ALTER TABLE users ADD COLUMN something text;
+    END IF;
+  END $$;`);
+};
 ```
 
-Ask Arya for the sandbox connection string if you need it — don't guess it.
+### Demo data
+
+```bash
+cd backend
+npm run seed:sandbox                 # adds 750 demo customers to the sandbox schema
+node seedSandbox.js --wipe           # clear the sandbox first, then seed
+node seedSandbox.js --customers=200  # different size
+```
+
+The seeder only ever connects with `search_path = sandbox`, so it cannot touch real data.
 
 ## Rules of thumb
 

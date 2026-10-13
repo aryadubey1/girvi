@@ -2,7 +2,7 @@
 
 ## Start both frontend and backend
 
-From the project root (`D:\girvi-app`):
+From the project root (the folder containing `backend/` and `frontend/`):
 
 ```bash
 npm run dev

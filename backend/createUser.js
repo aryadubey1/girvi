@@ -1,13 +1,14 @@
 // Run manually to create a login account.
-// Usage: node createUser.js <username> <password>
+// Usage: node createUser.js <username> <password> [prod|sandbox]
+//   prod (default) = real shop data, sandbox = demo data for testing
 
 require('dotenv').config();
 const bcrypt = require('bcrypt');
 const { prodPool } = require('./db');
 
-async function createUser(username, password) {
-  if (!username || !password) {
-    console.error('Usage: node createUser.js <username> <password>');
+async function createUser(username, password, dbTarget = 'prod') {
+  if (!username || !password || !['prod', 'sandbox'].includes(dbTarget)) {
+    console.error('Usage: node createUser.js <username> <password> [prod|sandbox]');
     process.exit(1);
   }
 
@@ -15,8 +16,8 @@ async function createUser(username, password) {
 
   try {
     const result = await prodPool.query(
-      'INSERT INTO users (username, password_hash) VALUES ($1, $2) RETURNING id, username',
-      [username, password_hash]
+      'INSERT INTO users (username, password_hash, db_target) VALUES ($1, $2, $3) RETURNING id, username, db_target',
+      [username, password_hash, dbTarget]
     );
     console.log('Created user:', result.rows[0]);
   } catch (err) {
@@ -30,5 +31,5 @@ async function createUser(username, password) {
   }
 }
 
-const [, , username, password] = process.argv;
-createUser(username, password);
+const [, , username, password, dbTarget] = process.argv;
+createUser(username, password, dbTarget);

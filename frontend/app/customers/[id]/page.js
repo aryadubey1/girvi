@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import LoanYearFilter, { loanYearOf, formatLoanYear } from '../../_components/LoanYearFilter';
 
 export default function CustomerDetail() {
   const { id } = useParams();
@@ -10,6 +11,8 @@ export default function CustomerDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [expandedLoanId, setExpandedLoanId] = useState(null);
+  const [loanYear, setLoanYear] = useState('all');
+  const [loanYearType, setLoanYearType] = useState('calendar');
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState('');
   const [editPhone, setEditPhone] = useState('');
@@ -416,8 +419,18 @@ export default function CustomerDetail() {
   if (loading) return <div className="min-h-screen bg-[#FAF9F6] p-6 text-[#78716C]">Loading...</div>;
   if (error) return <div className="min-h-screen bg-[#FAF9F6] p-6 text-red-700">{error}</div>;
 
+  const loanYearOptions = [...new Set(customer.loans.map(l => loanYearOf(l.loan_date, loanYearType)))]
+    .filter(y => y !== null)
+    .sort((a, b) => b - a);
+  const visibleLoans = loanYear === 'all'
+    ? customer.loans
+    : customer.loans.filter(l => loanYearOf(l.loan_date, loanYearType) === Number(loanYear));
+
+  // Loans that still have money owed — deleted and closed/overpaid loans are left out.
+  const loansWithDue = customer.loans.filter(l => !l.is_deleted && Number(l.total_owed) > 0);
+
   function buildReminderLink() {
-    const totalDue = customer.loans
+    const totalDue = loansWithDue
       .reduce((sum, loan) => sum + Number(loan.total_owed), 0)
       .toFixed(2);
     const message = `Hi ${customer.name}, this is a reminder from Om Shivam Jewellers. Your total amount due is ₹${totalDue}. Please contact us at your earliest convenience.`;
@@ -527,7 +540,7 @@ export default function CustomerDetail() {
 
           {!editing && (
             <div className="flex gap-2 text-sm items-center">
-              {customer.phone && customer.loans.length > 0 && (
+              {customer.phone && loansWithDue.length > 0 && (
                 <a
                   href={buildReminderLink()}
                   className="bg-[#A16207] text-white text-xs px-3 py-1.5 rounded hover:bg-[#854D0E]"
@@ -746,7 +759,32 @@ export default function CustomerDetail() {
           <p className="text-[#78716C]">No amount due right now.</p>
         )}
 
-        {customer.loans.map(loan => {
+        {customer.loans.length > 0 && (
+          <div className="mb-4">
+            <LoanYearFilter
+              years={loanYearOptions}
+              year={loanYear}
+              yearType={loanYearType}
+              onYearChange={setLoanYear}
+              onYearTypeChange={(type) => { setLoanYearType(type); setLoanYear('all'); }}
+            />
+            {loanYear !== 'all' && (
+              <p className="text-xs text-[#78716C] mt-2">
+                Showing {visibleLoans.length} of {customer.loans.length} loans taken in{' '}
+                <span className="font-semibold text-[#A16207]">{formatLoanYear(Number(loanYear), loanYearType)}</span>
+                {' · '}
+                <button onClick={() => setLoanYear('all')} className="text-[#A16207] hover:underline">
+                  Show all
+                </button>
+              </p>
+            )}
+            {loanYear !== 'all' && visibleLoans.length === 0 && (
+              <p className="text-[#78716C] mt-2">No loans taken in {formatLoanYear(Number(loanYear), loanYearType)}.</p>
+            )}
+          </div>
+        )}
+
+        {visibleLoans.map(loan => {
           const isExpanded = expandedLoanId === loan.id;
 
           let statusClass = 'bg-white border-[#E7E5E4]';
