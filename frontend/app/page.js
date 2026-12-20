@@ -177,6 +177,9 @@ export default function Home() {
           >
             + Add customer
           </Link>
+          {process.env.NEXT_PUBLIC_DEMO === '1' ? (
+            <span className="bg-[#FEF3C7] text-[#92400E] text-sm px-4 py-2 rounded-lg font-semibold">Demo · sample data, resets daily</span>
+          ) : (<>
           <Link
             href="/change-password"
             className="bg-white text-[#78716C] text-sm px-4 py-2 rounded-lg font-semibold shadow-sm hover:shadow-md transition-shadow"
@@ -189,6 +192,7 @@ export default function Home() {
           >
             Log out
           </button>
+          </>)}
         </div>
       </div>
 

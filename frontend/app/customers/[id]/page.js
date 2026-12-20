@@ -433,7 +433,7 @@ export default function CustomerDetail() {
     const totalDue = loansWithDue
       .reduce((sum, loan) => sum + Number(loan.total_owed), 0)
       .toFixed(2);
-    const message = `Hi ${customer.name}, this is a reminder from Om Shivam Jewellers. Your total amount due is ₹${totalDue}. Please contact us at your earliest convenience.`;
+    const message = `Hi ${customer.name}, this is a reminder from Demo Jewellers. Your total amount due is ₹${totalDue}. Please contact us at your earliest convenience.`;
     return `sms:${customer.phone}?body=${encodeURIComponent(message)}`;
   }
 

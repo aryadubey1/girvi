@@ -2,8 +2,8 @@ import './globals.css';
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Om Shivam Jewellers',
-  description: 'Loan ledger',
+  title: 'Demo Jewellers',
+  description: 'Girvi (jewellery loan) ledger: live demo with sample data',
   manifest: '/manifest.json',
 };
 
@@ -14,14 +14,10 @@ export default function RootLayout({ children }) {
         <div className="bg-white shadow-sm">
           <div className="max-w-6xl mx-auto px-6 py-4 flex justify-between items-center">
             <Link href="/" className="flex items-center gap-3">
-              <img
-                src="/logo.png"
-                alt="Om Shivam Jewellers"
-                className="h-11 w-auto object-contain"
-              />
+              <span className="h-11 w-11 rounded-full bg-[#B45309] text-white grid place-items-center font-bold text-lg">D</span>
               <div>
                 <p className="text-lg font-bold tracking-tight text-[#292524] leading-tight">
-                  Om Shivam Jewellers
+                  Demo Jewellers
                 </p>
                 <p className="text-sm font-semibold text-[#B45309] leading-tight" style={{ fontFamily: 'Georgia, serif' }}>
                 </p>

@@ -9,9 +9,9 @@ const buildLoanLedger = require('./buildLoanLedger');
 // Hardcoded for now. Update these directly when shop info needs to change.
 // TODO (later): move to a shop_settings table if this ever needs to be editable via UI.
 const SHOP = {
-  name: 'Om Shivam Jewellers',
-  address: 'Awadhpuri, Bhopal, Madhya Pradesh',
-  phone: '9876543210',
+  name: 'Demo Jewellers',
+  address: '12 Sample Road, Bhopal',
+  phone: '90000 00000',
 };
 
 // Logo embedded as base64 so Puppeteer can render it without a network request.

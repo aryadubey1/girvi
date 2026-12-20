@@ -12,7 +12,7 @@ const requireAuth = require('./requireAuth');
 const uploadsRoutes = require('./uploadsRoutes');
 
 const app = express();
-const PORT = 3001;
+const PORT = process.env.PORT || 3001;
 
 app.use(express.json());
 
@@ -30,6 +30,23 @@ app.use(session({
     httpOnly: true,
   },
 }));
+
+// Public demo (girvi.aryadubey.tech): no login screen. Every visitor is signed in to the
+// demo data automatically. Only set DEMO_AUTOLOGIN on the demo server, never on the shop's.
+if (process.env.DEMO_AUTOLOGIN === '1') {
+  app.use((req, res, next) => {
+    if (!req.session.authenticated) {
+      req.session.authenticated = true;
+      req.session.userId = 0;
+      req.session.username = 'demo';
+      req.session.dbTarget = 'sandbox';
+    }
+    if (req.path === '/api/change-password' || req.path === '/api/logout') {
+      return res.status(403).json({ error: 'Not available in the demo' });
+    }
+    next();
+  });
+}
 
 // Customer/jewellery photos: only for a logged-in account, and only photos that
 // belong to that account's data (prod or sandbox).
