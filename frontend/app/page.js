@@ -11,7 +11,7 @@ export default function Home() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
-  const [amountsVisible, setAmountsVisible] = useState(false);
+  const [amountsVisible, setAmountsVisible] = useState(process.env.NEXT_PUBLIC_DEMO === '1');
   const [search, setSearch] = useState('');
   const [loanYear, setLoanYear] = useState('all');
   const [loanYearType, setLoanYearType] = useState('calendar');

@@ -823,7 +823,7 @@ export default function CustomerDetail() {
                     {statusBadge}
                   </div>
                   <p className="text-3xl font-semibold text-[#A16207]">
-                    ₹{loan.total_owed}
+                    ₹{Number(loan.total_owed || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                   </p>
                 </div>
                 <button
@@ -907,7 +907,7 @@ export default function CustomerDetail() {
                         <p>Weight: {loan.gold_weight}g</p>
                         {loan.gold_purity && <p>Purity: {loan.gold_purity}%</p>}
                         <p>Rate: ₹{loan.gold_rate}/g</p>
-                        <p>Value: ₹{loan.gold_value}</p>
+                        <p>Value: ₹{Number(loan.gold_value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</p>
                       </div>
                     ) : (
                       <p className="text-xs text-[#78716C]">No gold pledged.</p>
@@ -921,7 +921,7 @@ export default function CustomerDetail() {
                         <p>Weight: {loan.silver_weight}g</p>
                         {loan.silver_purity && <p>Purity: {loan.silver_purity}%</p>}
                         <p>Rate: ₹{loan.silver_rate}/g</p>
-                        <p>Value: ₹{loan.silver_value}</p>
+                        <p>Value: ₹{Number(loan.silver_value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</p>
                       </div>
                     ) : (
                       <p className="text-xs text-[#78716C]">No silver pledged.</p>
@@ -1020,7 +1020,7 @@ export default function CustomerDetail() {
                   )}
                   {loan.payments?.map(p => (
                     <p key={p.id} className="text-[#57534E]">
-                      {p.payment_date}: ₹{p.amount_paid} paid
+                      {p.payment_date}: ₹{Number(p.amount_paid || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })} paid
                     </p>
                   ))}
 
